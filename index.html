@@ -1,0 +1,570 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HTML 取代 Markdown？AI Agent 輸出格式事件簡報</title>
+  <meta name="description" content="Anthropic Claude Code 工程師 Thariq Shihipar 提出以 HTML 作為 AI Agent 輸出格式的事件整理。">
+  <style>
+    :root {
+      --ink: #15130f;
+      --paper: #f7f0e3;
+      --panel: #fffaf0;
+      --red: #d8462f;
+      --blue: #185b73;
+      --green: #4c7a49;
+      --gold: #d6a737;
+      --line: rgba(21, 19, 15, 0.18);
+      --shadow: 0 26px 70px rgba(21, 19, 15, 0.14);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      font-family: "Georgia", "Noto Serif TC", serif;
+      background:
+        radial-gradient(circle at 12% 18%, rgba(216, 70, 47, 0.12), transparent 24rem),
+        radial-gradient(circle at 88% 12%, rgba(24, 91, 115, 0.13), transparent 22rem),
+        linear-gradient(135deg, #f7f0e3 0%, #eadfc8 100%);
+      overflow: hidden;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0.28;
+      background-image:
+        linear-gradient(var(--line) 1px, transparent 1px),
+        linear-gradient(90deg, var(--line) 1px, transparent 1px);
+      background-size: 44px 44px;
+      mask-image: linear-gradient(to bottom, transparent, black 12%, black 88%, transparent);
+    }
+
+    .deck {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    .slide {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      align-items: center;
+      padding: clamp(24px, 5vw, 72px);
+      opacity: 0;
+      transform: translateX(48px) scale(0.985);
+      transition: opacity 420ms ease, transform 520ms cubic-bezier(.2,.8,.2,1);
+      pointer-events: none;
+    }
+
+    .slide.is-active {
+      opacity: 1;
+      transform: translateX(0) scale(1);
+      pointer-events: auto;
+    }
+
+    .stage {
+      position: relative;
+      width: min(1180px, 100%);
+      max-height: calc(100vh - 120px);
+      margin: 0 auto;
+      padding: clamp(26px, 4.8vw, 58px);
+      border: 1px solid rgba(21, 19, 15, 0.24);
+      border-radius: 8px;
+      background:
+        linear-gradient(90deg, rgba(255,255,255,.72), rgba(255,250,240,.92)),
+        repeating-linear-gradient(0deg, transparent, transparent 31px, rgba(21,19,15,.045) 32px);
+      box-shadow: var(--shadow);
+      overflow: auto;
+    }
+
+    .kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 22px;
+      color: var(--blue);
+      font: 700 13px/1.2 "Trebuchet MS", sans-serif;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .kicker::before {
+      content: "";
+      width: 38px;
+      height: 2px;
+      background: var(--red);
+    }
+
+    h1, h2 {
+      margin: 0;
+      max-width: 980px;
+      font-weight: 800;
+      line-height: 0.98;
+      letter-spacing: 0;
+    }
+
+    h1 {
+      font-size: clamp(48px, 8.6vw, 112px);
+    }
+
+    h2 {
+      font-size: clamp(38px, 6.5vw, 78px);
+    }
+
+    h3 {
+      margin: 0 0 12px;
+      font: 800 clamp(18px, 2vw, 28px)/1.15 "Trebuchet MS", "Noto Sans TC", sans-serif;
+    }
+
+    p {
+      max-width: 830px;
+      font-size: clamp(18px, 2vw, 27px);
+      line-height: 1.55;
+      margin: 22px 0 0;
+    }
+
+    .lead {
+      font-size: clamp(22px, 2.6vw, 34px);
+      line-height: 1.45;
+    }
+
+    .stamp {
+      display: inline-block;
+      margin-top: 34px;
+      padding: 12px 18px;
+      border: 2px solid var(--red);
+      color: var(--red);
+      transform: rotate(-2deg);
+      font: 900 clamp(16px, 1.8vw, 22px)/1 "Trebuchet MS", sans-serif;
+      text-transform: uppercase;
+      background: rgba(255, 250, 240, .72);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 18px;
+      margin-top: 32px;
+    }
+
+    .two {
+      grid-template-columns: 0.9fr 1.1fr;
+      align-items: stretch;
+    }
+
+    .card {
+      min-height: 170px;
+      padding: 22px;
+      border: 1px solid rgba(21,19,15,.22);
+      border-radius: 8px;
+      background: rgba(255, 250, 240, .84);
+    }
+
+    .card strong {
+      display: block;
+      margin-bottom: 10px;
+      color: var(--blue);
+      font: 900 15px/1.2 "Trebuchet MS", sans-serif;
+      text-transform: uppercase;
+    }
+
+    .card p, li {
+      margin: 0;
+      font-size: clamp(16px, 1.55vw, 22px);
+      line-height: 1.45;
+    }
+
+    ul {
+      display: grid;
+      gap: 14px;
+      padding: 0;
+      margin: 28px 0 0;
+      list-style: none;
+    }
+
+    li {
+      position: relative;
+      padding-left: 28px;
+    }
+
+    li::before {
+      content: "";
+      position: absolute;
+      top: .65em;
+      left: 0;
+      width: 12px;
+      height: 12px;
+      border: 2px solid var(--red);
+      transform: rotate(45deg);
+      background: rgba(214, 167, 55, .25);
+    }
+
+    .timeline {
+      display: grid;
+      gap: 16px;
+      margin-top: 32px;
+    }
+
+    .event {
+      display: grid;
+      grid-template-columns: 150px 1fr;
+      gap: 22px;
+      padding: 18px 0;
+      border-top: 1px solid var(--line);
+    }
+
+    .date {
+      color: var(--red);
+      font: 900 18px/1 "Trebuchet MS", sans-serif;
+    }
+
+    .event p {
+      margin: 0;
+      font-size: clamp(17px, 1.6vw, 23px);
+    }
+
+    .compare {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+      margin-top: 32px;
+    }
+
+    .format {
+      position: relative;
+      padding: 24px;
+      min-height: 330px;
+      border-radius: 8px;
+      border: 1px solid rgba(21,19,15,.22);
+      background: rgba(255, 250, 240, .9);
+      overflow: hidden;
+    }
+
+    .format.html {
+      background:
+        linear-gradient(160deg, rgba(24,91,115,.12), rgba(255,250,240,.96) 42%),
+        rgba(255, 250, 240, .9);
+    }
+
+    .format .tag {
+      color: var(--green);
+      font: 900 44px/1 "Trebuchet MS", sans-serif;
+    }
+
+    .mini-window {
+      margin-top: 20px;
+      border: 1px solid var(--line);
+      background: white;
+      box-shadow: 9px 9px 0 rgba(24,91,115,.16);
+    }
+
+    .bar {
+      height: 28px;
+      background: linear-gradient(90deg, var(--red), var(--gold), var(--blue));
+    }
+
+    .rows {
+      padding: 16px;
+      display: grid;
+      gap: 10px;
+    }
+
+    .row {
+      height: 18px;
+      background: rgba(21,19,15,.12);
+    }
+
+    .row.short { width: 62%; }
+    .row.mid { width: 78%; }
+
+    .source-list a {
+      color: var(--blue);
+      text-decoration-thickness: 2px;
+      text-underline-offset: 4px;
+    }
+
+    .nav {
+      position: fixed;
+      left: clamp(18px, 3vw, 40px);
+      right: clamp(18px, 3vw, 40px);
+      bottom: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      color: var(--ink);
+      font: 800 14px/1 "Trebuchet MS", sans-serif;
+      z-index: 10;
+    }
+
+    button {
+      width: 44px;
+      height: 44px;
+      border: 1px solid rgba(21,19,15,.26);
+      border-radius: 999px;
+      color: var(--ink);
+      background: rgba(255,250,240,.82);
+      cursor: pointer;
+      box-shadow: 0 10px 24px rgba(21,19,15,.12);
+    }
+
+    button:hover { background: white; }
+
+    .meter {
+      flex: 1;
+      height: 8px;
+      border: 1px solid rgba(21,19,15,.22);
+      background: rgba(255,250,240,.6);
+    }
+
+    .meter span {
+      display: block;
+      height: 100%;
+      width: 0;
+      background: linear-gradient(90deg, var(--red), var(--gold), var(--blue));
+      transition: width 320ms ease;
+    }
+
+    .mono {
+      font-family: "Courier New", monospace;
+      font-size: .9em;
+      color: var(--blue);
+    }
+
+    .diagram {
+      width: 100%;
+      max-height: 430px;
+      margin-top: 12px;
+    }
+
+    @media (max-width: 820px) {
+      body { overflow: auto; }
+      .deck { min-height: 100vh; height: auto; overflow: visible; }
+      .slide {
+        position: relative;
+        min-height: 100vh;
+        display: none;
+        padding: 22px 16px 82px;
+      }
+      .slide.is-active { display: grid; }
+      .stage { max-height: none; padding: 24px; }
+      .grid, .two, .compare { grid-template-columns: 1fr; }
+      .event { grid-template-columns: 1fr; gap: 8px; }
+      .format { min-height: 240px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="deck" aria-live="polite">
+    <section class="slide is-active">
+      <div class="stage">
+        <div class="kicker">AI Agent Output Format / May 2026</div>
+        <h1>HTML 會取代 Markdown 嗎？</h1>
+        <p class="lead">一位 Claude Code 工程師引爆的輸出格式辯論：當 AI 產出越來越長、越來越像產品，純文字簡潔性不一定還是最佳答案。</p>
+        <span class="stamp">事件簡報</span>
+      </div>
+    </section>
+
+    <section class="slide">
+      <div class="stage">
+        <div class="kicker">What Happened</div>
+        <h2>事件一句話</h2>
+        <p class="lead">2026 年 5 月，Anthropic Claude Code 團隊工程師 Thariq Shihipar 提出：AI agent 的長篇輸出，應更多改用 HTML，而不是預設 Markdown。</p>
+        <div class="grid">
+          <article class="card"><strong>人物</strong><p>Thariq Shihipar，個人網站標示目前任職 Anthropic，從事 Claude Code。</p></article>
+          <article class="card"><strong>主張</strong><p>HTML 能承載視覺階層、互動、SVG、導覽與小工具。</p></article>
+          <article class="card"><strong>定位</strong><p>目前看起來是工程師工作流主張，不是 Anthropic 官方政策。</p></article>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide">
+      <div class="stage">
+        <div class="kicker">Timeline</div>
+        <h2>時間線</h2>
+        <div class="timeline">
+          <div class="event"><div class="date">2026-05-08</div><p>Thariq 發表關於 HTML 作為 Claude Code 輸出格式的文章與討論，並整理 20 個 HTML 範例。</p></div>
+          <div class="event"><div class="date">同日</div><p>Simon Willison 在 link blog 回應，表示這個想法讓他重新考慮多年來預設要求 Markdown 的習慣。</p></div>
+          <div class="event"><div class="date">2026-05-10 起</div><p>工程師與 AI 社群開始轉貼、試作與反駁，討論 token 成本、版本控制、分享與安全問題。</p></div>
+          <div class="event"><div class="date">2026-05-18</div><p>ChatPRD / How I AI 訪談 Thariq，進一步整理他如何用 HTML 做 brainstorm、互動式 plan、micro-app 與設計系統。</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide">
+      <div class="stage">
+        <div class="kicker">Why Markdown Feels Small</div>
+        <h2>Markdown 的優點，正在變成限制</h2>
+        <div class="compare">
+          <div class="format">
+            <div class="tag">.md</div>
+            <p>適合快速寫、好 diff、token 省、可進 Git，但長篇 AI plan 常變成線性文字牆。</p>
+            <div class="mini-window">
+              <div class="rows">
+                <div class="row"></div><div class="row mid"></div><div class="row"></div>
+                <div class="row short"></div><div class="row"></div><div class="row mid"></div>
+                <div class="row"></div><div class="row short"></div>
+              </div>
+            </div>
+          </div>
+          <div class="format html">
+            <div class="tag">.html</div>
+            <p>能放表格、色彩、導覽、SVG 圖、互動元件，把 AI 的輸出變成可掃描、可操作的介面。</p>
+            <div class="mini-window">
+              <div class="bar"></div>
+              <div class="rows">
+                <div class="row short"></div><div class="row mid"></div>
+                <div class="row" style="background:rgba(216,70,47,.26)"></div>
+                <div class="row" style="background:rgba(76,122,73,.26)"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide">
+      <div class="stage">
+        <div class="kicker">The Core Argument</div>
+        <h2>真正的問題不是格式，是人有沒有回到迴路裡</h2>
+        <p class="lead">當 AI 輸出長到沒人想讀，使用者就會把判斷權交給 agent。HTML 的價值，是讓計畫、審查與研究報告變得比較容易被人看懂、檢查、修改。</p>
+        <ul>
+          <li>PR review 可以呈現彩色 diff、嚴重度、跳轉連結。</li>
+          <li>架構解釋可以用 SVG、流程圖與可展開章節。</li>
+          <li>規劃文件可以變成 timeline、風險表、互動式選項。</li>
+          <li>一次性 micro-app 可以讓人拖拉、篩選、調整，再匯出結果。</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="slide">
+      <div class="stage">
+        <div class="kicker">Twenty Examples</div>
+        <h2>Thariq 的 20 個 HTML 範例分成 9 類</h2>
+        <div class="grid">
+          <article class="card"><strong>探索與規劃</strong><p>多方案並排、設計方向、實作計畫。</p></article>
+          <article class="card"><strong>Code Review</strong><p>PR 註解、模組圖、審查導覽。</p></article>
+          <article class="card"><strong>設計與原型</strong><p>設計系統、元件狀態、動畫 sandbox。</p></article>
+          <article class="card"><strong>圖解與簡報</strong><p>SVG 插圖、流程圖、HTML slide deck。</p></article>
+          <article class="card"><strong>研究與報告</strong><p>功能解釋、概念教學、週報、事故時間線。</p></article>
+          <article class="card"><strong>客製編輯器</strong><p>ticket board、feature flag editor、prompt tuner。</p></article>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide">
+      <div class="stage">
+        <div class="kicker">Visual Model</div>
+        <h2>從文件，到介面</h2>
+        <svg class="diagram" viewBox="0 0 980 360" role="img" aria-label="Markdown 到 HTML 工作流示意圖">
+          <defs>
+            <marker id="arrow" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto">
+              <path d="M0,0 L0,6 L8,3 z" fill="#185b73"></path>
+            </marker>
+          </defs>
+          <rect x="20" y="54" width="230" height="230" rx="8" fill="#fffaf0" stroke="#15130f" opacity=".96"></rect>
+          <text x="58" y="105" font-size="34" font-family="Trebuchet MS" font-weight="900" fill="#d8462f">Markdown</text>
+          <text x="58" y="150" font-size="22" font-family="Georgia" fill="#15130f">線性、簡潔、好進 Git</text>
+          <line x1="58" y1="184" x2="205" y2="184" stroke="#15130f" opacity=".35" stroke-width="8"></line>
+          <line x1="58" y1="214" x2="180" y2="214" stroke="#15130f" opacity=".25" stroke-width="8"></line>
+          <line x1="58" y1="244" x2="212" y2="244" stroke="#15130f" opacity=".18" stroke-width="8"></line>
+          <path d="M280 170 C370 82, 470 82, 560 170" fill="none" stroke="#185b73" stroke-width="8" marker-end="url(#arrow)"></path>
+          <text x="348" y="84" font-size="20" font-family="Trebuchet MS" font-weight="900" fill="#185b73">AI 輸出變長、變複雜</text>
+          <rect x="610" y="30" width="330" height="300" rx="8" fill="#fffaf0" stroke="#15130f" opacity=".96"></rect>
+          <text x="650" y="84" font-size="42" font-family="Trebuchet MS" font-weight="900" fill="#185b73">HTML</text>
+          <rect x="650" y="112" width="110" height="70" fill="#d8462f" opacity=".82"></rect>
+          <rect x="775" y="112" width="120" height="70" fill="#d6a737" opacity=".82"></rect>
+          <rect x="650" y="200" width="245" height="22" fill="#15130f" opacity=".16"></rect>
+          <rect x="650" y="236" width="190" height="22" fill="#4c7a49" opacity=".42"></rect>
+          <circle cx="864" cy="246" r="34" fill="none" stroke="#d8462f" stroke-width="8"></circle>
+          <text x="650" y="300" font-size="22" font-family="Georgia" fill="#15130f">可視覺化、可互動、可分享</text>
+        </svg>
+      </div>
+    </section>
+
+    <section class="slide">
+      <div class="stage">
+        <div class="kicker">Counterpoints</div>
+        <h2>反方也有道理</h2>
+        <div class="grid">
+          <article class="card"><strong>Token 與速度</strong><p>HTML 標籤、CSS、JS 會增加輸出長度，也可能讓生成變慢。</p></article>
+          <article class="card"><strong>版本控制</strong><p>Markdown 更容易做 line diff、PR review 與長期維護。</p></article>
+          <article class="card"><strong>安全</strong><p>HTML 若含 script 或外部資源，公開與內部流轉都需要 sanitization。</p></article>
+        </div>
+        <p>比較合理的結論不是「HTML 殺死 Markdown」，而是：人要讀、要互動、要展示時用 HTML；機器要存、要 diff、要長期維護時保留 Markdown 或結構化資料。</p>
+      </div>
+    </section>
+
+    <section class="slide">
+      <div class="stage">
+        <div class="kicker">Practical Takeaway</div>
+        <h2>可採用的工作流</h2>
+        <ul>
+          <li>短答、規格來源、README、知識庫：繼續用 Markdown。</li>
+          <li>長篇計畫、研究報告、PR 說明、架構解釋：要求 AI 產出 self-contained HTML。</li>
+          <li>重要決策文件：同時保存 <span class="mono">source.md</span> 與 <span class="mono">review.html</span>，兼顧版本控制與閱讀體驗。</li>
+          <li>公開分享：用 GitHub Pages、靜態網站或內部文件平台承載 HTML。</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="slide">
+      <div class="stage">
+        <div class="kicker">Sources</div>
+        <h2>資料來源</h2>
+        <ul class="source-list">
+          <li><a href="https://www.thariq.io/">Thariq Shihipar 個人網站</a>：確認其目前從事 Claude Code。</li>
+          <li><a href="https://thariqs.github.io/html-effectiveness/">The unreasonable effectiveness of HTML</a>：20 個 HTML 範例集。</li>
+          <li><a href="https://simonwillison.net/2026/May/8/unreasonable-effectiveness-of-html/">Simon Willison link blog</a>：2026-05-08 對此事件的回應。</li>
+          <li><a href="https://www.chatprd.ai/how-i-ai/claude-code-anthropic-thariq-shihipar-on-replacing-markdown-with-html">ChatPRD / How I AI 訪談整理</a>：Thariq 的實務工作流。</li>
+          <li><a href="https://moselwal.com/blog/html-instead-of-markdown-as-agent-output-what-a-design-call-from-the-claude-code-team-means-for-mittelstand-stacks">Moselwal 事件分析</a>：整理事件時間線與企業架構面向。</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <nav class="nav" aria-label="簡報控制">
+    <button id="prev" type="button" aria-label="上一頁">‹</button>
+    <div class="meter" aria-hidden="true"><span id="meter"></span></div>
+    <span id="count">1 / 10</span>
+    <button id="next" type="button" aria-label="下一頁">›</button>
+  </nav>
+
+  <script>
+    const slides = Array.from(document.querySelectorAll(".slide"));
+    const meter = document.getElementById("meter");
+    const count = document.getElementById("count");
+    let current = 0;
+
+    function show(index) {
+      current = Math.max(0, Math.min(slides.length - 1, index));
+      slides.forEach((slide, i) => slide.classList.toggle("is-active", i === current));
+      meter.style.width = `${((current + 1) / slides.length) * 100}%`;
+      count.textContent = `${current + 1} / ${slides.length}`;
+      location.hash = `slide-${current + 1}`;
+    }
+
+    document.getElementById("prev").addEventListener("click", () => show(current - 1));
+    document.getElementById("next").addEventListener("click", () => show(current + 1));
+
+    window.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowRight" || event.key === "PageDown" || event.key === " ") show(current + 1);
+      if (event.key === "ArrowLeft" || event.key === "PageUp") show(current - 1);
+      if (event.key === "Home") show(0);
+      if (event.key === "End") show(slides.length - 1);
+    });
+
+    const match = location.hash.match(/slide-(\d+)/);
+    show(match ? Number(match[1]) - 1 : 0);
+  </script>
+</body>
+</html>
